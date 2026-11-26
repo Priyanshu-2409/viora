@@ -1,5 +1,6 @@
-import os 
-from langchain_chroma import Chroma 
+import os
+import uuid
+from langchain_chroma import Chroma
 from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_core.documents import Document
@@ -14,8 +15,14 @@ def get_embeddings():
         model_kwargs = {"device" : 'cpu'}
     )
 
-def build_vector_store(transcript : str)->Chroma:
-    print("Building vector Store")
+def new_collection_name() -> str:
+    """Each meeting gets its own collection so earlier meetings never leak into retrieval."""
+    return f"meeting_{uuid.uuid4().hex[:12]}"
+
+
+def build_vector_store(transcript : str, collection_name: str | None = None)->Chroma:
+    collection_name = collection_name or new_collection_name()
+    print(f"Building vector store (collection: {collection_name})")
 
     splitter = RecursiveCharacterTextSplitter(
         chunk_size = 500,
@@ -32,7 +39,7 @@ def build_vector_store(transcript : str)->Chroma:
     vector_store = Chroma.from_documents(
         documents= docs,
         embedding=embeddings,
-        collection_name=COLLECTION_NAME,
+        collection_name=collection_name,
         persist_directory=CHROMA_DIR
     )
 
@@ -40,10 +47,10 @@ def build_vector_store(transcript : str)->Chroma:
 
 
 
-def load_vector_store() ->Chroma:
+def load_vector_store(collection_name: str = COLLECTION_NAME) ->Chroma:
     embeddings = get_embeddings()
     vector_store = Chroma(
-        collection_name=COLLECTION_NAME,
+        collection_name=collection_name,
         embedding_function= embeddings,
         persist_directory=CHROMA_DIR
     )

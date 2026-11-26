@@ -1,32 +1,35 @@
 # Viora — AI Meeting Assistant
 
 ![Python](https://img.shields.io/badge/Python-3.10+-3776AB?logo=python&logoColor=white)
-![Streamlit](https://img.shields.io/badge/UI-Streamlit-FF4B4B?logo=streamlit&logoColor=white)
+![React](https://img.shields.io/badge/UI-React%20%2B%20Vite-61DAFB?logo=react&logoColor=black)
+![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)
 ![LangChain](https://img.shields.io/badge/LLM-LangChain%20%2B%20Mistral-1C3C3C)
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 
 Turn any meeting video or recording into structured, searchable intelligence. Viora ingests a
-YouTube link or a local audio/video file, transcribes it, then produces a title, a summary,
-action items, key decisions, and open questions — and lets you **chat with the transcript**
-through a Retrieval-Augmented Generation (RAG) pipeline.
+YouTube link or a local audio/video file in **English or Hinglish**, transcribes it, then produces a
+title, a summary, action items (with owner and deadline), key decisions and open questions — and lets
+you **chat with the meeting** through a Retrieval-Augmented Generation (RAG) pipeline that answers
+only from what was said.
 
----
-
-## Demo
-
-<!-- Replace with your own GIF or a link to a short screen recording -->
-> A 60–90s walkthrough lives here: **[add your demo link / GIF]**
+![Viora results view](docs/screenshots/results.png)
 
 ---
 
 ## Features
 
-- **Flexible input** — paste a YouTube URL or point to a local audio/video file.
+- **Flexible input** — paste a YouTube URL or a file path, or drag and drop an audio/video file.
 - **Dual transcription engines** — local **Whisper** for English, **Sarvam AI** speech-to-text-translate for Hindi/Hinglish (returns English).
-- **Automatic meeting notes** — title, professional bullet-point summary, action items (task / owner / deadline), key decisions, and open questions.
-- **Chat with your meeting** — ask questions and get answers grounded *only* in the transcript, with a guardrail for out-of-context queries.
-- **Polished dark UI** — Streamlit interface with a live pipeline-status panel.
-- **CLI mode** — run the whole pipeline from the terminal without the UI.
+- **Orchestrated agents** — six stages run in a fixed order with live status; a failing stage is reported without losing finished work.
+- **Automatic meeting notes** — title, bullet-point summary (map-reduce), action items, key decisions and open questions.
+- **Chat with your meeting** — grounded answers from the four most relevant transcript passages; says so when something wasn't discussed.
+- **Per-meeting memory** — every analysis gets its own vector collection, so meetings never mix.
+- **Export** — download the report as PDF or TXT.
+- **React web UI + CLI** — the same pipeline from the browser or the terminal.
+
+| Start | Processing | Error isolation |
+| --- | --- | --- |
+| ![](docs/screenshots/welcome.png) | ![](docs/screenshots/processing.png) | ![](docs/screenshots/error.png) |
 
 ---
 
@@ -34,35 +37,40 @@ through a Retrieval-Augmented Generation (RAG) pipeline.
 
 ```mermaid
 flowchart TD
-    A[YouTube URL or local file] --> B[audio_processor<br/>download / convert to 16kHz mono WAV]
-    B --> C[Chunk into 10-min segments]
-    C --> D{Language?}
+    UI[React web UI] -->|REST /api| S[FastAPI server.py]
+    CLI[CLI main.py] --> O
+    S --> O[Orchestrator run_pipeline<br/>stage status · error isolation]
+    O --> B[audio_processor<br/>download / convert to 16 kHz mono WAV<br/>10-min chunks]
+    B --> D{Language?}
     D -->|english| E[Whisper local model]
-    D -->|hinglish| F[Sarvam STT-Translate API<br/>25s pieces]
+    D -->|hinglish| F[Sarvam STT-Translate API<br/>25 s pieces]
     E --> G[Full transcript]
     F --> G
-    G --> H[Summarizer<br/>map-reduce · Mistral]
-    G --> I[Extractor<br/>action items · decisions · questions]
-    G --> J[Title generation]
-    G --> K[Vector store<br/>Chroma + MiniLM embeddings]
+    G --> J[Title agent]
+    G --> H[Summary agent<br/>map-reduce · Mistral]
+    G --> I[Extraction agents<br/>actions · decisions · questions]
+    G --> K[Vector store<br/>Chroma + MiniLM · one collection per meeting]
     K --> L[RAG chain<br/>retriever k=4 · Mistral]
-    H & I & J & L --> M[Streamlit UI / CLI]
+    J & H & I --> R[Report · PDF / TXT export]
+    L --> C[Chat]
 ```
 
 ---
 
 ## Tech Stack
 
-| Layer              | Technology                                             |
-| ------------------ | ------------------------------------------------------ |
-| UI                 | Streamlit                                              |
+| Layer              | Technology                                              |
+| ------------------ | ------------------------------------------------------- |
+| UI                 | React 18 + Vite, lucide icons                           |
+| API                | FastAPI + Uvicorn                                       |
 | Audio ingestion    | yt-dlp · pydub · FFmpeg                                 |
-| Transcription      | OpenAI Whisper (local) · Sarvam AI STT-Translate       |
-| LLM orchestration  | LangChain (LCEL)                                        |
-| LLM                | Mistral (`mistral-small-latest`)                       |
-| Embeddings         | HuggingFace `all-MiniLM-L6-v2` (sentence-transformers) |
+| Transcription      | OpenAI Whisper (local) · Sarvam AI STT-Translate        |
+| LLM                | Mistral (`mistral-small-latest`, configurable)          |
+| Orchestration      | LangChain (LCEL)                                        |
+| Embeddings         | `sentence-transformers/all-MiniLM-L6-v2`                |
 | Vector store       | ChromaDB                                                |
-| Language           | Python 3.10+                                            |
+| Export             | fpdf2 (PDF) · plain text                                |
+| Tests              | pytest (unit + system tests, no API keys needed)        |
 
 ---
 
@@ -72,120 +80,105 @@ flowchart TD
 viora/
 ├── core/
 │   ├── transcriber.py      # Whisper + Sarvam transcription, language routing
-│   ├── summarizer.py       # Map-reduce summary + title generation
-│   ├── extractor.py        # Action items, key decisions, open questions
+│   ├── summarizer.py       # map-reduce summary + title generation
+│   ├── extractor.py        # action items, key decisions, open questions
 │   ├── rag_engine.py       # LCEL RAG chain over the transcript
-│   └── vector_store.py     # Chroma vector store + MiniLM embeddings
+│   ├── vector_store.py     # Chroma vector store (one collection per meeting)
+│   └── exporter.py         # PDF / TXT report export
 ├── utils/
-│   └── audio_processor.py  # Download, convert, and chunk audio
-├── app.py                  # Streamlit UI
-├── main.py                 # CLI entry point
-├── test.py                 # End-to-end smoke test
+│   └── audio_processor.py  # download, convert and chunk audio
+├── frontend/               # React UI (Vite); `npm run build` -> frontend/dist
 ├── tests/
-│   └── test_units.py       # Unit tests (no API keys needed)
+│   ├── test_units.py       # unit tests
+│   └── test_system.py      # orchestrator, export and API tests
+├── server.py               # FastAPI backend + serves the built UI
+├── main.py                 # orchestrator + CLI entry point
+├── test.py                 # end-to-end smoke test (needs API keys)
 ├── Requirements.txt
-├── .env.example
-└── .gitignore
+└── .env.example
 ```
 
 ---
 
-## Prerequisites
+## Getting Started
 
-- **Python 3.10+**
-- **FFmpeg** installed and on your `PATH` (required by yt-dlp and pydub)
-  - macOS: `brew install ffmpeg`
-  - Ubuntu/Debian: `sudo apt install ffmpeg`
-  - Windows: download from [ffmpeg.org](https://ffmpeg.org/download.html) and add to PATH
-- A **Mistral API key** (required)
-- A **Sarvam AI API key** (only if you use Hinglish transcription)
+### Prerequisites
 
----
+- Python **3.10+** and **Node.js 18+**
+- **FFmpeg** on your PATH (`ffmpeg -version` should work)
+- A **Mistral API key**; a **Sarvam API key** for Hinglish
 
-## Installation
+### Setup
 
 ```bash
-# 1. Clone
 git clone https://github.com/Priyanshu-2409/viora.git
 cd viora
 
-# 2. Create and activate a virtual environment
 python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-
-# 3. Install dependencies
+# Windows: .venv\Scripts\activate     macOS/Linux: source .venv/bin/activate
 pip install -r Requirements.txt
 
-# 4. Configure secrets
-cp .env.example .env             # then edit .env and paste your keys
+cp .env.example .env          # then paste your API keys into .env
+
+cd frontend
+npm install
+npm run build                 # builds the React UI into frontend/dist
+cd ..
 ```
 
----
+### Run
 
-## Environment Variables
-
-| Variable            | Required            | Default          | Purpose                                        |
-| ------------------- | ------------------- | ---------------- | ---------------------------------------------- |
-| `MISTRAL_API_KEY`   | Yes                 | —                | Summaries, extraction, and RAG chat            |
-| `SARVAM_API_KEY`    | Only for Hinglish   | —                | Hindi/Hinglish speech-to-text-translate        |
-| `WHISPER_MODEL`     | No                  | `small`          | Whisper size: tiny/base/small/medium/large     |
-| `SARVAM_STT_MODEL`  | No                  | `saaras:v2.5`    | Sarvam STT model                               |
-
----
-
-## Usage
-
-**Streamlit UI (recommended)**
 ```bash
-streamlit run app.py
+python server.py
 ```
-Paste a URL or file path in the sidebar, pick the language, and hit **Analyse**.
 
-**Command line**
+Open **http://localhost:8000**. Paste a YouTube link or upload a recording, pick English or Hinglish,
+and press **Analyse meeting**.
+
+For UI development with hot reload, run `python server.py` in one terminal and `npm run dev` inside
+`frontend/` in another, then open http://localhost:5173.
+
+### CLI
+
 ```bash
 python main.py
 ```
-Prompts for a source and language, prints the notes, then drops into an interactive chat.
 
-**Smoke test (end-to-end, needs API keys)**
+### Tests
+
 ```bash
-python test.py
+pytest -q          # 11 tests, no API keys or network needed
+python test.py     # full end-to-end smoke test (uses your API keys)
 ```
 
 ---
 
-## How It Works
+## Configuration
 
-1. **Ingest** — `audio_processor` downloads YouTube audio (yt-dlp) or converts a local file, normalises it to 16 kHz mono WAV, and splits it into 10-minute chunks.
-2. **Transcribe** — each chunk is routed to Whisper (English) or Sarvam (Hinglish, sliced into 25s pieces to respect the 30s API limit) and stitched into one transcript.
-3. **Summarise** — a map-reduce chain summarises each 3000-char slice, then merges the partial summaries into one bullet-point summary; a separate chain generates the title.
-4. **Extract** — three LCEL chains pull action items (task/owner/deadline), key decisions, and open questions.
-5. **Index & chat** — the transcript is chunked (500/50), embedded with MiniLM, stored in Chroma, and served through a RAG chain (retriever `k=4` + Mistral) that answers only from retrieved context.
-
----
-
-## Roadmap
-
-- Reset the Chroma collection per meeting so transcripts don't mix across runs.
-- Persist and reload past meetings (unique collection per session).
-- Speaker diarisation for multi-speaker attribution.
-- Export notes to PDF/TXT (dependencies already included).
-- Batch processing of multiple recordings.
+| Variable           | Required        | Default                | Purpose                               |
+| ------------------ | --------------- | ---------------------- | ------------------------------------- |
+| `MISTRAL_API_KEY`  | Yes             | —                      | Summaries, extraction and chat        |
+| `SARVAM_API_KEY`   | Hinglish only   | —                      | Hinglish speech-to-text-translate     |
+| `WHISPER_MODEL`    | No              | `small`                | `tiny` / `base` / `small` / `medium` / `large` |
+| `SARVAM_STT_MODEL` | No              | `saaras:v2.5`          | Sarvam speech model                   |
+| `MISTRAL_MODEL`    | No              | `mistral-small-latest` | Pin a specific Mistral model          |
+| `PORT`             | No              | `8000`                 | Web server port                       |
 
 ---
 
-## Known Limitations
+## API
 
-- Whisper runs locally on CPU; large models are slow on long videos (use `WHISPER_MODEL=base` for speed).
-- The Chroma store currently persists across runs — different meetings can share a collection until the reset above lands.
-- Sarvam transcription requires network access and a valid key.
+| Method | Endpoint                          | Purpose                                  |
+| ------ | --------------------------------- | ---------------------------------------- |
+| GET    | `/api/health`                     | Keys, FFmpeg and model configuration     |
+| POST   | `/api/upload`                     | Upload an audio/video file               |
+| POST   | `/api/analyze`                    | Start an analysis `{source, language}`   |
+| GET    | `/api/jobs/{id}`                  | Stage status, timings, result            |
+| POST   | `/api/jobs/{id}/chat`             | Ask a question `{question}`              |
+| GET    | `/api/jobs/{id}/export?fmt=pdf`   | Download the report (`pdf` or `txt`)     |
 
 ---
 
 ## License
 
-Released under the MIT License. See [`LICENSE`](LICENSE).
-
-## Author
-
-**Priyanshu Mullick** · [github.com/Priyanshu-2409](https://github.com/Priyanshu-2409)
+MIT

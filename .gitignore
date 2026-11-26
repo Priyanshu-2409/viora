@@ -234,4 +234,11 @@ vector_db/
 *.mp3
 *.mp4
 *.m4a
-*.webmdesktop.ini
+*.webm
+desktop.ini
+
+# Viora web app
+uploads/
+frontend/node_modules/
+
+.pytest_cache/
