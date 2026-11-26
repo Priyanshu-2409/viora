@@ -13,11 +13,11 @@ export default function Results({ job }) {
   const minutes = Math.max(1, Math.round((s.words || 0) / 150));
 
   return (
-    <section className="results">
+    <div className="results">
       <header className="res-head">
         <div className="res-title-wrap">
           <p className="res-source" title={job.source}>{job.source}</p>
-          <h1 className="res-title">{r.title?.replace(/^["']|["']$/g, "") || "Meeting report"}</h1>
+          <h3 className="res-title">{r.title?.replace(/^["']|["']$/g, "") || "Meeting report"}</h3>
           <div className="stats">
             <Stat value={job.language === "hinglish" ? "Hinglish" : "English"} label="spoken language" />
             <Stat value={(s.words || 0).toLocaleString()} label="words transcribed" />
@@ -27,44 +27,47 @@ export default function Results({ job }) {
           </div>
         </div>
         <div className="exports">
-          <a className="btn" href={api.exportUrl(job.id, "pdf")}><FileDown size={16} /> Download PDF</a>
-          <a className="btn quiet" href={api.exportUrl(job.id, "txt")}><FileText size={16} /> Download TXT</a>
+          <a className="pill lime" href={api.exportUrl(job.id, "pdf")}><FileDown size={15} /> Download PDF</a>
+          <a className="pill outline" href={api.exportUrl(job.id, "txt")}><FileText size={15} /> Download TXT</a>
         </div>
       </header>
 
       <div className="res-grid">
         <div className="res-main">
-          <article className="card summary">
-            <h2>Summary</h2>
+          <article className="rc rc-summary">
+            <h4>Summary</h4>
             <div className="summary-body">
               {summaryBlocks(r.summary).map((b, i) =>
-                b.type === "heading" ? <h3 key={i}>{b.text}</h3> : b.type === "bullet" ? <p key={i} className="bullet">{b.text}</p> : <p key={i}>{b.text}</p>
+                b.type === "heading" ? <h5 key={i}>{b.text}</h5> : b.type === "bullet" ? <p key={i} className="bullet">{b.text}</p> : <p key={i}>{b.text}</p>
               )}
             </div>
           </article>
 
-          <div className="insights">
-            <article className="card insight actions">
-              <h2><CheckSquare size={17} /> Action items <span className="count">{isEmptyCategory(actions) ? 0 : actions.length}</span></h2>
-              {isEmptyCategory(actions) ? <p className="empty">No action items were assigned in this meeting.</p> : (
-                <ul>
-                  {actions.map((a, i) => {
-                    const p = parseAction(a);
-                    return (
-                      <li key={i}>
-                        <p className="task">{p.task}</p>
-                        <div className="tags">
-                          <span className={`tag ${!p.owner || /not specified/i.test(p.owner) ? "unknown" : ""}`}><User size={12} /> {p.owner || "Not specified"}</span>
-                          <span className={`tag ${!p.deadline || /not specified/i.test(p.deadline) ? "unknown" : ""}`}><CalendarClock size={12} /> {p.deadline || "Not specified"}</span>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </article>
-            <ListCard className="decisions" icon={Gavel} title="Key decisions" items={decisions} empty="No decisions were recorded." />
-            <ListCard className="questions" icon={HelpCircle} title="Open questions" items={questions} empty="Nothing was left open." />
+          <article className="rc rc-actions">
+            <h4><CheckSquare size={17} /> Action items <span className="count">{isEmptyCategory(actions) ? 0 : actions.length}</span></h4>
+            {isEmptyCategory(actions) ? <p className="empty">No action items were assigned in this meeting.</p> : (
+              <ul className="action-grid">
+                {actions.map((a, i) => {
+                  const p = parseAction(a);
+                  const noOwner = !p.owner || /not specified/i.test(p.owner);
+                  const noDate = !p.deadline || /not specified/i.test(p.deadline);
+                  return (
+                    <li key={i}>
+                      <p className="task">{p.task}</p>
+                      <div className="tags">
+                        <span className={`tag ${noOwner ? "unknown" : ""}`}><User size={12} /> {noOwner ? "No owner named" : p.owner}</span>
+                        <span className={`tag ${noDate ? "unknown" : ""}`}><CalendarClock size={12} /> {noDate ? "No deadline" : p.deadline}</span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </article>
+
+          <div className="pair">
+            <ListCard className="rc-decisions" icon={Gavel} title="Key decisions" items={decisions} empty="No decisions were recorded." />
+            <ListCard className="rc-questions" icon={HelpCircle} title="Open questions" items={questions} empty="Nothing was left open." />
           </div>
 
           <Transcript text={r.transcript} />
@@ -72,7 +75,7 @@ export default function Results({ job }) {
 
         <Chat job={job} />
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -83,9 +86,9 @@ function Stat({ value, label }) {
 function ListCard({ className, icon: Icon, title, items, empty }) {
   const none = isEmptyCategory(items);
   return (
-    <article className={`card insight ${className}`}>
-      <h2><Icon size={17} /> {title} <span className="count">{none ? 0 : items.length}</span></h2>
-      {none ? <p className="empty">{empty}</p> : <ul>{items.map((t, i) => <li key={i}><p>{t}</p></li>)}</ul>}
+    <article className={`rc ${className}`}>
+      <h4><Icon size={17} /> {title} <span className="count">{none ? 0 : items.length}</span></h4>
+      {none ? <p className="empty">{empty}</p> : <ul className="plain">{items.map((t, i) => <li key={i}>{t}</li>)}</ul>}
     </article>
   );
 }
@@ -101,9 +104,9 @@ function Transcript({ text }) {
   const hits = q.trim() ? parts.filter((_, i) => i % 2 === 1).length : 0;
 
   return (
-    <article className={`card transcript ${open ? "open" : ""}`}>
+    <article className={`rc rc-transcript ${open ? "open" : ""}`}>
       <button className="transcript-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <h2>Full transcript</h2>
+        <h4>Full transcript</h4>
         <span className="muted">{text.split(/\s+/).length.toLocaleString()} words</span>
         <ChevronDown size={18} className="chev" />
       </button>

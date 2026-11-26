@@ -39,9 +39,9 @@ export default function Chat({ job }) {
   };
 
   return (
-    <aside className="chat card">
+    <aside className="chat">
       <div className="chat-head">
-        <h2>Ask this meeting</h2>
+        <h4>Ask this meeting</h4>
         {log.length > 0 && (
           <button className="icon-btn" onClick={() => setLog([])} aria-label="Clear conversation" title="Clear conversation"><Trash2 size={15} /></button>
         )}
@@ -51,7 +51,7 @@ export default function Chat({ job }) {
       <div className="chat-log" aria-live="polite" ref={box}>
         {log.length === 0 && !pending && (
           <div className="chat-empty">
-            <MessagesSquare size={28} />
+            <span className="chat-icon"><MessagesSquare size={22} /></span>
             <p>Ask about decisions, owners, deadlines or anything that was said. If the meeting didn't cover it, Viora will tell you.</p>
           </div>
         )}

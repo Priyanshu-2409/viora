@@ -1,9 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api.js";
-import Sidebar from "./components/Sidebar.jsx";
-import Welcome from "./components/Welcome.jsx";
-import Processing from "./components/Processing.jsx";
-import Results from "./components/Results.jsx";
+import { Hero, Stack, About, Footer } from "./components/Landing.jsx";
+import Workspace from "./components/Workspace.jsx";
 
 export default function App() {
   const [health, setHealth] = useState(null);
@@ -11,11 +9,17 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const poller = useRef(null);
+  const sourceInput = useRef(null);
 
   useEffect(() => {
     api.health().then(setHealth).catch(() => setHealth({ ok: false }));
     return () => clearInterval(poller.current);
   }, []);
+
+  const goToWorkspace = () => {
+    document.getElementById("workspace")?.scrollIntoView({ behavior: "smooth" });
+    setTimeout(() => sourceInput.current?.focus({ preventScroll: true }), 500);
+  };
 
   const poll = (id) => {
     clearInterval(poller.current);
@@ -46,8 +50,7 @@ export default function App() {
         throw new Error("Please enter a YouTube URL or file path.");
       }
       const { job_id } = await api.analyze(source, language, displayName);
-      const first = await api.job(job_id);
-      setJob(first);
+      setJob(await api.job(job_id));
       poll(job_id);
     } catch (e) {
       setFormError(e.message);
@@ -62,23 +65,21 @@ export default function App() {
     setFormError("");
   };
 
-  const running = job?.status === "running";
-
   return (
-    <div className="shell">
-      <Sidebar
+    <div className="page" id="top">
+      <Hero onStart={goToWorkspace} />
+      <Stack />
+      <About />
+      <Workspace
+        ref={sourceInput}
         health={health}
         job={job}
-        busy={submitting || running}
+        busy={submitting || job?.status === "running"}
         error={formError}
         onStart={start}
         onReset={reset}
       />
-      <main className="stage">
-        {!job && <Welcome />}
-        {job && job.status !== "done" && <Processing job={job} onRetry={reset} />}
-        {job && job.status === "done" && <Results job={job} />}
-      </main>
+      <Footer />
     </div>
   );
 }
